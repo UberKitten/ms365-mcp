@@ -1,0 +1,30 @@
+# Reference compose file for the apps VM.
+#
+# Deployed copy lives at apps:/home/apps/ms365-mcp/compose.yaml.
+# Keep this file in sync with the deployed copy; the deploy script
+# (or manual scp) syncs in one direction: repo -> apps.
+#
+# Pulls the latest published image from GHCR. CI publishes:
+#   - main branch pushes  -> :main, :sha-<short>
+#   - tagged releases v*  -> :latest, :<version>, :<major>.<minor>
+#
+# To roll back, pin to a specific :sha-<short> or :<version> tag.
+
+services:
+  ms365-mcp:
+    image: ghcr.io/uberkitten/ms365-mcp:latest
+    container_name: ms365-mcp
+    restart: unless-stopped
+    pull_policy: always
+    env_file:
+      - .env
+    # Server listens on 8000 inside the container; expose only on the
+    # tailscale/internal network as configured in the deployed copy.
+    # ports:
+    #   - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; s=socket.socket(); s.settimeout(2); s.connect(('127.0.0.1', 8000))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

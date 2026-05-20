@@ -1,0 +1,36 @@
+# =============================================================
+# Example compose file for deploying ms365-mcp on the apps VM.
+# Copy to apps:/home/apps/ms365-mcp/compose.yaml and create a `.env` alongside.
+# Build locally with `docker compose build`, then `docker compose up -d`.
+# =============================================================
+services:
+  ms365-mcp:
+    build: .
+    image: ms365-mcp:local
+    container_name: ms365-mcp
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TZ: America/Los_Angeles
+      MS365_HOST: 0.0.0.0
+      MS365_PORT: "8000"
+      MS365_LOG_LEVEL: INFO
+    ports:
+      - "8102:8000"
+    networks:
+      - apps
+    logging:
+      driver: json-file
+      options:
+        max-file: "10"
+        max-size: 200k
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c \"import socket; s=socket.socket(); s.settimeout(3); s.connect(('localhost',8000))\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+networks:
+  apps:
+    external: true

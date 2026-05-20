@@ -1,0 +1,263 @@
+# ============================================================
+# ms365-mcp — App-only Microsoft 365 / Graph MCP server
+# Tools: uv + ruff + basedpyright + pydantic v2
+# Python 3.12+
+# ============================================================
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ms365-mcp"
+version = "0.1.0"
+description = "App-only Microsoft 365 MCP server for Claude.AI remote connectors"
+authors = [{ name = "Astra (UberKitten)", email = "cod@astra.lol" }]
+license = { text = "MIT" }
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastmcp>=2.0",
+    "msal>=1.31",
+    "httpx>=0.27",
+    "pydantic>=2.0.0",
+    "pydantic-settings>=2.0",
+    "python-dotenv",
+    "typing-extensions>=4.12",
+]
+
+[project.optional-dependencies]
+dev = [
+    "basedpyright>=1.31.7",
+    "prek",
+    "ruff",
+    "ty",
+    "poethepoet",
+    "pytest",
+    "pytest-cov",
+    "pytest-asyncio",
+    "respx",
+]
+
+[project.scripts]
+ms365-mcp = "ms365_mcp.__main__:cli_main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["ms365_mcp*"]
+exclude = ["tests*"]
+
+# ============================================================
+# POE THE POET - Task Runner
+# ============================================================
+[tool.poe.tasks]
+format = [
+    {cmd = "ruff format ."},
+    {cmd = "ruff check . --fix"},
+    {cmd = "basedpyright --level error"},
+]
+
+check = [
+    {cmd = "ruff check ."},
+    {cmd = "basedpyright --level error"},
+]
+
+lint = {cmd = "ruff check . --fix"}
+lint-unsafe = {cmd = "ruff check . --fix --unsafe-fixes"}
+
+# ============================================================
+# RUFF
+# ============================================================
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+indent-width = 4
+fix = true
+show-fixes = true
+preview = true
+
+[tool.ruff.lint]
+select = [
+    "E",      # pycodestyle errors
+    "F",      # pyflakes
+    "I",      # isort
+    "UP",     # pyupgrade
+    "B",      # flake8-bugbear
+    "BLE",    # flake8-blind-except
+    "C4",     # flake8-comprehensions
+    "C90",    # mccabe complexity
+    "T20",    # flake8-print
+    "SIM",    # flake8-simplify
+    "N",      # pep8-naming
+    "Q",      # flake8-quotes
+    "RUF",    # ruff-specific
+    "ASYNC",  # flake8-async
+    "S",      # flake8-bandit
+    "PTH",    # flake8-use-pathlib
+    "ERA",    # eradicate
+    "PL",     # pylint
+    "PERF",   # perflint
+    "ANN",    # flake8-annotations
+    "ARG",    # flake8-unused-arguments
+    "FBT",    # flake8-boolean-trap
+    "RET",    # flake8-return
+    "TCH",    # flake8-type-checking
+]
+
+ignore = [
+    "E501",
+    "S603",
+    "S607",
+    "PLR0913",  # too many args — graph tool signatures are intentionally wide
+    "PLR0911",  # too many returns — error-handling paths in graph tools
+    "PLR0912",  # too many branches
+    "PLR0915",  # too many statements
+    "PLR0917",  # too many positional args (preview)
+    "PLR6301",  # method could be function (preview, noisy)
+    "PLR2004",  # magic values: 200/300/400 HTTP codes are clearer inline
+    "TC001",    # pydantic model annotations must be runtime-resolvable for Annotated[...]
+    "TC002",    # ditto
+    "TC003",    # ditto
+    "FBT001",   # boolean positional args: fine for internal helpers
+    "FBT002",   # boolean default args: fine for tool flags
+    "C901",     # complexity in register() funcs is unavoidable (many tools)
+    "RUF067",   # tools/__init__.py intentionally has register_all()
+    "SIM105",   # contextlib.suppress is sometimes less readable
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 12
+
+[tool.ruff.lint.pylint]
+max-nested-blocks = 4
+
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = ["F401"]
+"tests/**/*.py" = ["S101", "PLR2004", "ANN", "FBT", "PLC2701", "PLC0415"]
+"src/ms365_mcp/__main__.py" = ["T20", "PLC0415"]  # CLI prints fine; deferred imports in cleanup
+
+[tool.ruff.lint.isort]
+known-first-party = ["ms365_mcp"]
+combine-as-imports = true
+force-sort-within-sections = true
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.flake8-type-checking]
+strict = true
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+skip-magic-trailing-comma = false
+line-ending = "auto"
+
+# ============================================================
+# Basedpyright
+# ============================================================
+[tool.basedpyright]
+pythonVersion = "3.12"
+typeCheckingMode = "strict"
+include = ["src"]
+
+reportMissingImports = true
+reportMissingTypeStubs = false  # msal lacks stubs
+reportUndefinedVariable = true
+reportAssertAlwaysTrue = true
+reportInvalidStringEscapeSequence = true
+
+reportOptionalSubscript = true
+reportOptionalMemberAccess = true
+reportOptionalCall = true
+reportOptionalIterable = true
+reportOptionalContextManager = true
+reportOptionalOperand = true
+reportAny = false  # graph JSON responses are dict[str, Any] by nature
+reportExplicitAny = false
+reportIgnoreCommentWithoutRule = false
+reportPrivateLocalImportUsage = true
+
+reportMissingParameterType = true
+reportMissingTypeArgument = true
+reportUnknownParameterType = true
+reportUnknownLambdaType = true
+reportUnknownArgumentType = false  # msal/graph dicts are Any-ish
+reportUnknownVariableType = false
+reportUnknownMemberType = false
+reportUntypedFunctionDecorator = true
+reportUntypedClassDecorator = true
+reportUntypedBaseClass = true
+reportUntypedNamedTuple = true
+
+reportIncompatibleMethodOverride = true
+reportIncompatibleVariableOverride = true
+reportInconsistentConstructor = true
+reportUninitializedInstanceVariable = false  # pydantic handles init
+reportOverlappingOverload = true
+reportMissingSuperCall = false
+
+reportPrivateUsage = true
+reportConstantRedefinition = true
+reportInvalidStubStatement = true
+reportIncompleteStub = true
+reportUnsupportedDunderAll = true
+reportUnusedClass = "error"
+reportUnusedFunction = false  # tool modules use @mcp.tool decorator side effects
+reportUnusedVariable = "error"
+reportUnusedImport = "error"
+reportDuplicateImport = "error"
+
+reportUnnecessaryIsInstance = "error"
+reportUnnecessaryCast = "error"
+reportUnnecessaryComparison = "error"
+reportUnnecessaryContains = "error"
+reportUnnecessaryTypeIgnoreComment = "error"
+
+reportGeneralTypeIssues = true
+reportPropertyTypeMismatch = true
+reportFunctionMemberAccess = true
+reportCallInDefaultInitializer = true
+reportImplicitStringConcatenation = true
+
+reportImplicitOverride = true
+reportDeprecated = "warning"
+reportImportCycles = "warning"
+
+exclude = [
+    "**/__pycache__",
+    "**/node_modules",
+    ".git",
+    ".pyright_cache",
+    ".ruff_cache",
+    ".pytest_cache",
+    ".venv",
+    "venv",
+    "build",
+    "dist",
+    "*.egg-info",
+    "tests",
+]
+
+venvPath = "."
+venv = ".venv"
+
+# ============================================================
+# PYTEST
+# ============================================================
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py", "*_test.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+asyncio_mode = "auto"
+addopts = [
+    "--strict-markers",
+    "--strict-config",
+    "--tb=short",
+]
+markers = [
+    "slow: marks tests as slow",
+    "integration: marks tests requiring real Graph access",
+    "unit: marks unit tests",
+]
