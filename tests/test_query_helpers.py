@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ms365_mcp._util import build_message_query, quote
+from ms365_mcp._util import build_message_query, normalize_search, quote
 
 
 def test_filter_orderby_compatible_both_kept() -> None:
@@ -64,3 +64,28 @@ def test_no_filter_keeps_orderby() -> None:
 def test_quote_escapes_single_quotes() -> None:
     assert quote("d'angelo@example.com") == "'d''angelo@example.com'"
     assert quote("plain@example.com") == "'plain@example.com'"
+
+
+def test_normalize_search_wraps_bare() -> None:
+    assert normalize_search("foo") == '"foo"'
+    assert normalize_search("from:noreply") == '"from:noreply"'
+
+
+def test_normalize_search_strips_prequoted() -> None:
+    # Caller pre-wrapped — must not double-wrap into ""foo"" (Graph 400).
+    assert normalize_search('"foo"') == '"foo"'
+    assert normalize_search('"from:noreply"') == '"from:noreply"'
+
+
+def test_normalize_search_strips_surrounding_whitespace_then_quotes() -> None:
+    assert normalize_search('  "foo"  ') == '"foo"'
+
+
+def test_normalize_search_preserves_inner_quotes() -> None:
+    # KQL phrase grouping with inner quotes must survive the strip.
+    assert normalize_search('subject:"meeting notes"') == '"subject:"meeting notes""'
+
+
+def test_normalize_search_handles_lone_quote() -> None:
+    # Only an opening quote — no matched pair, leave as-is.
+    assert normalize_search('"foo') == '""foo"'

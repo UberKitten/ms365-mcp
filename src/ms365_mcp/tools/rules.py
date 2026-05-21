@@ -95,7 +95,12 @@ def register(mcp: FastMCP) -> None:
     async def list_inbox_rules(
         upn: Annotated[str | None, Field(default=None)] = None,
     ) -> dict[str, Any]:
-        """List all inbox rules in their server-side display order."""
+        """List all inbox rules in their server-side display order.
+
+        Aliases for discovery: list mail rules, list email rules, list mail
+        filters, list email filters, list Outlook automation rules, list
+        server-side message rules, audit inbox rules.
+        """
         ctx = get_context()
         rules = await ctx.graph.collect(_rules_root(upn))
         rules.sort(key=lambda r: r.get("sequence", 0) if isinstance(r.get("sequence"), int) else 0)
@@ -113,7 +118,18 @@ def register(mcp: FastMCP) -> None:
     @mcp.tool
     async def create_inbox_rule(
         display_name: Annotated[str, Field(description="Rule display name.")],
-        sequence: Annotated[int, Field(ge=1, description="Position in the rule list (1 = highest priority).")],
+        sequence: Annotated[
+            int,
+            Field(
+                ge=1,
+                description=(
+                    "Requested position in the rule list (1 = highest priority). NOTE: Graph treats "
+                    "this as advisory — it may renumber to the next available slot if the requested "
+                    "sequence collides with an existing rule. Inspect the returned object's "
+                    "'sequence' field to see what Graph actually assigned."
+                ),
+            ),
+        ],
         conditions: Annotated[
             MessageRulePredicates | None,
             Field(default=None, description="Conditions that must match. All-null = no condition."),
@@ -129,7 +145,12 @@ def register(mcp: FastMCP) -> None:
         is_enabled: Annotated[bool, Field(default=True)] = True,
         upn: Annotated[str | None, Field(default=None)] = None,
     ) -> dict[str, Any]:
-        """Create a new inbox rule."""
+        """Create a new inbox rule (server-side Outlook mail rule / email filter / automation).
+
+        Aliases for discovery: write inbox rule, add mail rule, create email
+        rule, create email filter, add Outlook automation rule, set up
+        server-side message rule.
+        """
         ctx = get_context()
         body: dict[str, Any] = {"displayName": display_name, "sequence": sequence, "isEnabled": is_enabled}
         if conditions is not None:
@@ -151,7 +172,13 @@ def register(mcp: FastMCP) -> None:
         exceptions: Annotated[MessageRulePredicates | None, Field(default=None)] = None,
         upn: Annotated[str | None, Field(default=None)] = None,
     ) -> dict[str, Any]:
-        """Partially update an inbox rule."""
+        """Partially update an inbox rule (edit mail rule / email filter / automation rule).
+
+        Aliases for discovery: edit inbox rule, modify mail rule, change
+        email rule, change email filter, edit Outlook automation. NOTE: like
+        create, ``sequence`` is advisory — Graph may renumber to the next
+        available slot.
+        """
         ctx = get_context()
         patch: dict[str, Any] = {}
         if display_name is not None:
@@ -175,7 +202,11 @@ def register(mcp: FastMCP) -> None:
         rule_id: Annotated[str, Field(description="Rule id.")],
         upn: Annotated[str | None, Field(default=None)] = None,
     ) -> dict[str, str]:
-        """Delete an inbox rule."""
+        """Delete an inbox rule (remove mail rule / email filter / automation rule).
+
+        Aliases for discovery: remove inbox rule, delete mail rule, remove
+        email filter, delete Outlook automation rule.
+        """
         ctx = get_context()
         await ctx.graph.delete(f"{_rules_root(upn)}/{rule_id}")
         return {"status": "deleted", "rule_id": rule_id}

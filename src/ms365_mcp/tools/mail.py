@@ -185,7 +185,17 @@ def register(mcp: FastMCP) -> None:
         ] = None,
         search: Annotated[
             str | None,
-            Field(default=None, description="$search KQL string. Mutually weird with $filter+$orderby."),
+            Field(
+                default=None,
+                description=(
+                    "$search KQL string. Pass the bare term ('foo' or 'from:noreply') — the server "
+                    "wraps it in the double-quotes Graph requires, and strips one outer pair if you "
+                    "pre-quoted. $orderby is silently ignored by Graph when $search is set, so we "
+                    "drop it and warn. Graph's search index is async — messages may not appear via "
+                    "$search until ~30s after delivery; fall back to $filter+$orderby for "
+                    "immediate-after-send lookups."
+                ),
+            ),
         ] = None,
         order_by: Annotated[
             str | None,
@@ -610,7 +620,11 @@ def _summarise_batch(responses: list[dict[str, Any]], ids: list[str]) -> list[di
     for i, mid in enumerate(ids):
         resp = by_id.get(str(i)) or {}
         status = resp.get("status")
-        entry: dict[str, Any] = {"message_id": mid, "status": status, "ok": isinstance(status, int) and 200 <= status < 300}
+        entry: dict[str, Any] = {
+            "message_id": mid,
+            "status": status,
+            "ok": isinstance(status, int) and 200 <= status < 300,
+        }
         body = resp.get("body")
         if isinstance(body, dict) and "error" in body:
             entry["error"] = body["error"]

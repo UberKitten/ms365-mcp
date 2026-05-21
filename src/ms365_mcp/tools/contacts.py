@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Annotated, Any
 from pydantic import Field
 
 from .._context import get_context
-from .._util import slim
+from .._util import normalize_search, slim
 from ..models import EmailAddress, StrictModel
 
 if TYPE_CHECKING:
@@ -98,13 +98,22 @@ def register(mcp: FastMCP) -> None:
 
     @mcp.tool
     async def search_contacts(
-        query: Annotated[str, Field(description="$search KQL string (matches name, email, company, etc.).")],
+        query: Annotated[
+            str,
+            Field(
+                description=(
+                    "$search KQL string (matches name, email, company, etc.). Pass the bare term — "
+                    "the server wraps it in the double-quotes Graph requires, and strips one outer "
+                    "pair if you pre-quoted. Graph's search index is async (~30s lag after writes)."
+                ),
+            ),
+        ],
         top: Annotated[int, Field(default=25, ge=1, le=999)] = 25,
         upn: Annotated[str | None, Field(default=None)] = None,
     ) -> dict[str, Any]:
         """Search contacts via Graph ``$search``."""
         ctx = get_context()
-        params: dict[str, str | int | bool | None] = {"$search": f'"{query}"', "$top": top}
+        params: dict[str, str | int | bool | None] = {"$search": normalize_search(query), "$top": top}
         contacts = await ctx.graph.collect(f"{_user_root(upn)}/contacts", params=params, max_items=top)
         return {"contacts": [slim(c) for c in contacts], "count": len(contacts)}
 

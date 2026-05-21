@@ -19,6 +19,25 @@ def quote(s: str) -> str:
     return "'" + s.replace("'", "''") + "'"
 
 
+def normalize_search(value: str) -> str:
+    """Wrap a KQL search term in the double-quotes Graph requires.
+
+    Graph's ``$search`` syntax requires the value to be wrapped in double
+    quotes (``$search="foo"``). Callers who paste a pre-quoted KQL string
+    such as ``'"foo"'`` would otherwise get double-wrapping (``""foo""``)
+    and a 400 from Graph. This helper strips one layer of matched outer
+    double-quotes before re-wrapping, so both ``foo`` and ``"foo"`` work.
+
+    Inner double-quotes (used for KQL phrase grouping like
+    ``subject:"meeting notes"``) are left alone — only the outermost
+    matched pair is stripped.
+    """
+    s = value.strip()
+    if len(s) >= 2 and s[0] == '"' and s[-1] == '"':
+        s = s[1:-1]
+    return f'"{s}"'
+
+
 def build_message_query(
     *,
     filter_: str | None,
@@ -46,7 +65,7 @@ def build_message_query(
     params: dict[str, str | int | bool | None] = {}
 
     if search is not None:
-        params["$search"] = f'"{search}"'
+        params["$search"] = normalize_search(search)
         if orderby is not None:
             warnings.append(
                 "Dropped $orderby because $search is set; Graph ignores orderby when $search is in use.",
