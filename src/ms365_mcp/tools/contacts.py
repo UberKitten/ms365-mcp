@@ -104,7 +104,8 @@ def register(mcp: FastMCP) -> None:
                 description=(
                     "$search KQL string (matches name, email, company, etc.). Pass the bare term — "
                     "the server wraps it in the double-quotes Graph requires, and strips one outer "
-                    "pair if you pre-quoted. Graph's search index is async (~30s lag after writes)."
+                    "pair if you pre-quoted. Graph's search index is async: new/updated contacts "
+                    "typically take ~30-60s to become findable via $search."
                 ),
             ),
         ],

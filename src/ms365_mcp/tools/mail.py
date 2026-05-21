@@ -190,10 +190,13 @@ def register(mcp: FastMCP) -> None:
                 description=(
                     "$search KQL string. Pass the bare term ('foo' or 'from:noreply') — the server "
                     "wraps it in the double-quotes Graph requires, and strips one outer pair if you "
-                    "pre-quoted. $orderby is silently ignored by Graph when $search is set, so we "
-                    "drop it and warn. Graph's search index is async — messages may not appear via "
-                    "$search until ~30s after delivery; fall back to $filter+$orderby for "
-                    "immediate-after-send lookups."
+                    "pre-quoted. Compatibility: $search and $orderby together cause Graph to ignore "
+                    "$orderby silently (results come back in relevance order), so we drop $orderby "
+                    "and warn. $search and $filter can be combined, but most filter operators are "
+                    "restricted in that mode — stick to simple equality predicates. Graph's search "
+                    "index is async: messages typically take ~30-60s after delivery to become "
+                    "findable via $search; fall back to $filter+$orderby for immediate-after-send "
+                    "lookups."
                 ),
             ),
         ] = None,

@@ -125,9 +125,11 @@ def register(mcp: FastMCP) -> None:
                 ge=1,
                 description=(
                     "Requested position in the rule list (1 = highest priority). NOTE: Graph treats "
-                    "this as advisory — it may renumber to the next available slot if the requested "
-                    "sequence collides with an existing rule. Inspect the returned object's "
-                    "'sequence' field to see what Graph actually assigned."
+                    "this as advisory — it caps the assigned value at max(existing_sequences) + 1 "
+                    "and may renumber to the next available slot if the requested sequence collides "
+                    "with an existing rule. Position is best-effort; for exact ordering across "
+                    "multiple rules, call reorder_inbox_rules after create. Inspect the returned "
+                    "object's 'sequence' field to see what Graph actually assigned."
                 ),
             ),
         ],
