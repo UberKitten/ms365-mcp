@@ -1,7 +1,18 @@
 # =============================================================
-# Example compose file for deploying ms365-mcp on the apps VM.
-# Copy to apps:/home/apps/ms365-mcp/compose.yaml and create a `.env` alongside.
-# Build locally with `docker compose build`, then `docker compose up -d`.
+# Example compose for ms365-mcp.
+#
+# This file is the committed reference. The runtime file lives next to
+# it as compose.yaml and is gitignored — copy this and tweak for your
+# environment (image source, network, host port, etc).
+#
+# Usage:
+#   cp docker-compose.yaml compose.yaml
+#   cp .env.example .env  # fill in MS365_CLIENT_ID and MS365_CLIENT_SECRET
+#   docker compose up -d --build
+#
+# Image sources (pick one in compose.yaml):
+#   - build: .                                   # build locally from this checkout
+#   - image: ghcr.io/uberkitten/ms365-mcp:latest # pull from GHCR (CI publishes)
 # =============================================================
 services:
   ms365-mcp:

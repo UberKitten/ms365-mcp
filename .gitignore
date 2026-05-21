@@ -34,3 +34,7 @@ htmlcov/
 .env.local
 *.env.local
 
+# Runtime compose override — committed example is docker-compose.yaml
+compose.yaml
+compose.yml
+

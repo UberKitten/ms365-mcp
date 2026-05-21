@@ -104,16 +104,41 @@ docker build -t ms365-mcp:local .
 docker run --rm -p 8102:8000 --env-file .env ms365-mcp:local
 ```
 
-A reference `compose.yaml.example` is included.
+The committed `docker-compose.yaml` is the canonical example. The runtime
+`compose.yaml` is gitignored so each host can pin a different image source
+(local `build:` vs. `image: ghcr.io/...:latest`) without dirtying the repo.
 
 ## Deploying behind pomerium
 
-Reference setup at `apps.ext.mwe.st` (the apps VM):
+The full setup lives in a single directory on the apps VM — the repo is
+cloned in-place and a `compose.yaml` sits alongside the source tree. This
+matches dockge's convention and avoids the dual-directory split we used
+during the initial bring-up.
 
-1. Drop `compose.yaml` + `.env` into `/home/apps/ms365-mcp/` (use the
-   `compose.yaml.example` in this repo as the starting point).
-2. `docker compose up -d` (or restart via dockge).
-3. Add a pomerium route in `~/.config/appdata/pomerium/config.yaml`:
+1. **Clone the repo onto apps** at `/home/apps/ms365-mcp/`:
+
+   ```bash
+   ssh apps "git clone https://github.com/UberKitten/ms365-mcp.git /home/apps/ms365-mcp"
+   ```
+
+2. **Set up env + compose** inside that same dir:
+
+   ```bash
+   ssh apps "cd /home/apps/ms365-mcp \
+     && cp .env.example .env \
+     && cp docker-compose.yaml compose.yaml \
+     && $EDITOR .env"   # fill in MS365_CLIENT_ID and MS365_CLIENT_SECRET
+   ```
+
+   `.env` and `compose.yaml` are both gitignored — they hold per-host
+   secrets/config and won't appear in `git status`.
+
+3. **Bring it up:** `docker compose up -d --build` (or trigger via dockge).
+   `--build` is needed on first run because the example compose uses
+   `build: .`; switch to `image: ghcr.io/uberkitten/ms365-mcp:latest` in
+   `compose.yaml` once CI has published a release tag.
+
+4. **Add a pomerium route** in `~/.config/appdata/pomerium/config.yaml`:
 
    ```yaml
    - from: https://ms365-mcp.ext.mwe.st
@@ -126,8 +151,16 @@ Reference setup at `apps.ext.mwe.st` (the apps VM):
          path: /mcp
    ```
 
-4. Restart pomerium: `ssh apps "docker restart pomerium"` (hot reload is
-   enterprise-only).
+5. **Restart pomerium** to load the route: `ssh apps "docker restart pomerium"`
+   (hot reload is enterprise-only).
+
+### Updating
+
+```bash
+ssh apps "cd /home/apps/ms365-mcp && git pull && docker compose up -d --build"
+```
+
+Or once on the GHCR image path, just `docker compose pull && docker compose up -d`.
 
 ## Registering with Claude.AI
 
