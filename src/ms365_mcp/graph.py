@@ -99,9 +99,7 @@ class GraphClient:
             if json is not None and "Content-Type" not in request_headers:
                 request_headers["Content-Type"] = "application/json"
 
-            cleaned_params = (
-                None if params is None else {k: v for k, v in params.items() if v is not None}
-            )
+            cleaned_params = None if params is None else {k: v for k, v in params.items() if v is not None}
 
             try:
                 response = await self._http.request(

@@ -89,3 +89,12 @@ def test_normalize_search_preserves_inner_quotes() -> None:
 def test_normalize_search_handles_lone_quote() -> None:
     # Only an opening quote — no matched pair, leave as-is.
     assert normalize_search('"foo') == '""foo"'
+
+
+def test_normalize_search_docstring_mentions_cryptic_graph_error() -> None:
+    # The cryptic Graph error ("An identifier was expected at position 0.")
+    # is what callers actually see when they paste a pre-quoted KQL string
+    # without this helper. Keep it in the docstring so future grep'ers find
+    # this function as the fix.
+    assert normalize_search.__doc__ is not None
+    assert "An identifier was expected at position 0." in normalize_search.__doc__

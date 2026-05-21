@@ -99,7 +99,8 @@ def register(mcp: FastMCP) -> None:
 
         Aliases for discovery: list mail rules, list email rules, list mail
         filters, list email filters, list Outlook automation rules, list
-        server-side message rules, audit inbox rules.
+        server-side message rules, audit inbox rules. Graph verb: ``GET
+        /users/{id}/mailFolders/inbox/messageRules``.
         """
         ctx = get_context()
         rules = await ctx.graph.collect(_rules_root(upn))
@@ -149,7 +150,8 @@ def register(mcp: FastMCP) -> None:
 
         Aliases for discovery: write inbox rule, add mail rule, create email
         rule, create email filter, add Outlook automation rule, set up
-        server-side message rule.
+        server-side message rule. Graph verb: ``POST
+        /users/{id}/mailFolders/inbox/messageRules``.
         """
         ctx = get_context()
         body: dict[str, Any] = {"displayName": display_name, "sequence": sequence, "isEnabled": is_enabled}
@@ -175,9 +177,10 @@ def register(mcp: FastMCP) -> None:
         """Partially update an inbox rule (edit mail rule / email filter / automation rule).
 
         Aliases for discovery: edit inbox rule, modify mail rule, change
-        email rule, change email filter, edit Outlook automation. NOTE: like
-        create, ``sequence`` is advisory — Graph may renumber to the next
-        available slot.
+        email rule, change email filter, edit Outlook automation. Graph
+        verb: ``PATCH /users/{id}/mailFolders/inbox/messageRules/{rule-id}``.
+        NOTE: like create, ``sequence`` is advisory — Graph may renumber to
+        the next available slot.
         """
         ctx = get_context()
         patch: dict[str, Any] = {}
@@ -205,7 +208,8 @@ def register(mcp: FastMCP) -> None:
         """Delete an inbox rule (remove mail rule / email filter / automation rule).
 
         Aliases for discovery: remove inbox rule, delete mail rule, remove
-        email filter, delete Outlook automation rule.
+        email filter, delete Outlook automation rule. Graph verb: ``DELETE
+        /users/{id}/mailFolders/inbox/messageRules/{rule-id}``.
         """
         ctx = get_context()
         await ctx.graph.delete(f"{_rules_root(upn)}/{rule_id}")

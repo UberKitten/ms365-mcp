@@ -25,8 +25,14 @@ def normalize_search(value: str) -> str:
     Graph's ``$search`` syntax requires the value to be wrapped in double
     quotes (``$search="foo"``). Callers who paste a pre-quoted KQL string
     such as ``'"foo"'`` would otherwise get double-wrapping (``""foo""``)
-    and a 400 from Graph. This helper strips one layer of matched outer
-    double-quotes before re-wrapping, so both ``foo`` and ``"foo"`` work.
+    and a 400 from Graph with the cryptic error:
+
+        "An identifier was expected at position 0."
+
+    (Graph's KQL parser sees the leading ``""`` and bails before it ever
+    gets to the actual term.) This helper strips one layer of matched
+    outer double-quotes before re-wrapping, so both ``foo`` and ``"foo"``
+    produce the same valid ``"foo"`` payload.
 
     Inner double-quotes (used for KQL phrase grouping like
     ``subject:"meeting notes"``) are left alone — only the outermost
