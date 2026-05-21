@@ -104,7 +104,7 @@ docker build -t ms365-mcp:local .
 docker run --rm -p 8102:8000 --env-file .env ms365-mcp:local
 ```
 
-The committed `docker-compose.yaml` is the canonical example. The runtime
+The committed `compose.example.yaml` is the canonical example. The runtime
 `compose.yaml` is gitignored so each host can pin a different image source
 (local `build:` vs. `image: ghcr.io/...:latest`) without dirtying the repo.
 
@@ -126,7 +126,7 @@ during the initial bring-up.
    ```bash
    ssh apps "cd /home/apps/ms365-mcp \
      && cp .env.example .env \
-     && cp docker-compose.yaml compose.yaml \
+     && cp compose.example.yaml compose.yaml \
      && $EDITOR .env"   # fill in MS365_CLIENT_ID and MS365_CLIENT_SECRET
    ```
 
