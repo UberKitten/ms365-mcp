@@ -24,6 +24,7 @@ dependencies = [
     "pydantic-settings>=2.0",
     "python-dotenv",
     "typing-extensions>=4.12",
+    "click>=8.1",
 ]
 
 [project.optional-dependencies]
@@ -41,6 +42,7 @@ dev = [
 
 [project.scripts]
 ms365-mcp = "ms365_mcp.__main__:cli_main"
+ms365 = "ms365_mcp.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -135,6 +137,7 @@ max-nested-blocks = 4
 "__init__.py" = ["F401"]
 "tests/**/*.py" = ["S101", "PLR2004", "ANN", "FBT", "PLC2701", "PLC0415"]
 "src/ms365_mcp/__main__.py" = ["T20", "PLC0415"]  # CLI prints fine; deferred imports in cleanup
+"src/ms365_mcp/cli.py" = ["T20", "PLC0415", "ARG001", "ANN401"]  # click-style CLI: prints, lazy imports, Any in dispatch
 
 [tool.ruff.lint.isort]
 known-first-party = ["ms365_mcp"]
