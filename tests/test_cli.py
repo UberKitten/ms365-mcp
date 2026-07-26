@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from click.testing import CliRunner
 
+import ms365_mcp.cli as cli
 from ms365_mcp.cli import (
     _build_root,
     _is_datetime_tz_object,
@@ -128,3 +129,55 @@ def test_reassemble_drops_none_and_empty_tuple() -> None:
     properties = {"subject": {"type": "string"}, "cc": {"type": "array", "items": {"type": "string"}}}
     out = _reassemble_args(properties, {"subject": None, "cc": ()})
     assert out == {}
+
+
+def test_update_message_categories_json_distinguishes_clear_from_omission(monkeypatch) -> None:
+    calls: list[tuple[str, dict[str, object], bool]] = []
+
+    def capture(tool_name: str, args: dict[str, object], *, raw: bool) -> None:
+        calls.append((tool_name, args, raw))
+
+    monkeypatch.setattr(cli, "_dispatch", capture)
+    root = _build_root()
+    runner = CliRunner()
+
+    omitted = runner.invoke(root, ["mail", "update-message", "--message-id", "message-1", "--raw"])
+    assert omitted.exit_code == 0
+    assert calls.pop() == ("update_message", {"message_id": "message-1"}, True)
+
+    cleared = runner.invoke(
+        root,
+        [
+            "mail",
+            "update-message",
+            "--message-id",
+            "message-1",
+            "--categories-json",
+            "[]",
+            "--raw",
+        ],
+    )
+    assert cleared.exit_code == 0
+    assert calls.pop() == ("update_message", {"message_id": "message-1", "categories": []}, True)
+
+
+def test_update_message_categories_forms_are_mutually_exclusive(monkeypatch) -> None:
+    monkeypatch.setattr(cli, "_dispatch", lambda *_args, **_kwargs: None)
+    root = _build_root()
+    runner = CliRunner()
+
+    result = runner.invoke(
+        root,
+        [
+            "mail",
+            "update-message",
+            "--message-id",
+            "message-1",
+            "--categories",
+            "Existing",
+            "--categories-json",
+            "[]",
+        ],
+    )
+    assert result.exit_code != 0
+    assert "--categories and --categories-json are mutually exclusive" in result.output

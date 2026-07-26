@@ -163,6 +163,18 @@ def _json_callback(_ctx: click.Context, _param: click.Parameter, value: str | No
         raise click.BadParameter(msg) from exc
 
 
+def _string_list_json_callback(
+    ctx: click.Context, param: click.Parameter, value: str | None
+) -> list[str] | None:
+    """Parse and validate an explicit JSON string array."""
+    parsed = _json_callback(ctx, param, value)
+    if parsed is None:
+        return None
+    if not isinstance(parsed, list) or not all(isinstance(item, str) for item in parsed):
+        raise click.BadParameter("expected a JSON array of strings")
+    return parsed
+
+
 # ---------------------------------------------------------------------------
 # Per-property option synthesis.
 # ---------------------------------------------------------------------------
@@ -187,7 +199,10 @@ def _options_for_property(prop_name: str, raw_schema: dict[str, Any], required: 
         if _is_recipient_object(item_inner):
             return [_make_recipient_list_option(prop_name, base_flag, description, is_required)]
         if item_inner.get("type") == "string":
-            return [_make_string_list_option(prop_name, base_flag, description, default, is_required)]
+            options = [_make_string_list_option(prop_name, base_flag, description, default, is_required)]
+            if prop_name == "categories":
+                options.append(_make_string_list_json_option(prop_name, base_flag, description))
+            return options
         # Array of unknown objects — JSON escape hatch.
         return [_make_json_option(prop_name, base_flag, description, default, is_required)]
 
@@ -280,6 +295,18 @@ def _make_string_list_option(prop: str, flag: str, help_: str, default: Any, req
         required=required,
         default=default or (),
         help=(help_ or "") + " (repeatable)",
+    )
+
+
+def _make_string_list_json_option(prop: str, flag: str, help_: str) -> click.Option:
+    """Provide an explicit JSON form when an empty string list is meaningful."""
+    return click.Option(
+        [f"{flag}-json", f"_{prop}_json"],
+        type=str,
+        required=False,
+        default=None,
+        callback=_string_list_json_callback,
+        help=(help_ or "") + " (JSON array; use [] to clear)",
     )
 
 
@@ -411,6 +438,12 @@ def _reassemble_args(properties: dict[str, dict[str, Any]], kwargs: dict[str, An
     out: dict[str, Any] = {}
     for prop, raw_schema in properties.items():
         schema, _ = _unwrap_optional(raw_schema)
+        explicit_list = kwargs.get(f"_{prop}_json")
+        if explicit_list is not None:
+            if kwargs.get(prop) not in (None, ()):
+                raise click.UsageError(f"--{_kebab(prop)} and --{_kebab(prop)}-json are mutually exclusive")
+            out[prop] = explicit_list
+            continue
         # DateTimeTimeZone reassembly
         if schema.get("type") == "object" and _is_datetime_tz_object(schema):
             iso = kwargs.get(f"_{prop}_iso")
