@@ -170,6 +170,7 @@ def register(mcp: FastMCP) -> None:
         importance: Annotated[Importance | None, Field(default=None)] = None,
         show_as: Annotated[ShowAs | None, Field(default=None)] = None,
         reminder_minutes_before_start: Annotated[int | None, Field(default=None, ge=0)] = None,
+        is_reminder_on: Annotated[bool | None, Field(default=None)] = None,
         allow_new_time_proposals: Annotated[bool | None, Field(default=None)] = None,
         calendar_id: Annotated[str | None, Field(default=None)] = None,
         upn: Annotated[str | None, Field(default=None)] = None,
@@ -201,6 +202,8 @@ def register(mcp: FastMCP) -> None:
             event_body["showAs"] = show_as
         if reminder_minutes_before_start is not None:
             event_body["reminderMinutesBeforeStart"] = reminder_minutes_before_start
+        if is_reminder_on is not None:
+            event_body["isReminderOn"] = is_reminder_on
         if allow_new_time_proposals is not None:
             event_body["allowNewTimeProposals"] = allow_new_time_proposals
         return await ctx.graph.post(f"{_calendar_root(upn, calendar_id)}/events", json=event_body)

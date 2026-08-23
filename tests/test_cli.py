@@ -66,7 +66,15 @@ def test_create_event_exposes_datetime_tz_flags() -> None:
     runner = CliRunner()
     result = runner.invoke(root, ["calendar", "create-event", "--help"])
     assert result.exit_code == 0
-    for flag in ("--start", "--start-tz", "--end", "--end-tz", "--subject"):
+    for flag in (
+        "--start",
+        "--start-tz",
+        "--end",
+        "--end-tz",
+        "--subject",
+        "--is-reminder-on",
+        "--no-is-reminder-on",
+    ):
         assert flag in result.output, f"create-event missing flag {flag}"
 
 
