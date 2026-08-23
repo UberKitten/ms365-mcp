@@ -70,6 +70,16 @@ def test_create_event_exposes_datetime_tz_flags() -> None:
         assert flag in result.output, f"create-event missing flag {flag}"
 
 
+def test_create_calendar_requires_name() -> None:
+    """create-calendar must expose the one required input for the Graph calendar."""
+    root = _build_root()
+    runner = CliRunner()
+    result = runner.invoke(root, ["calendar", "create-calendar", "--help"])
+    assert result.exit_code == 0
+    assert "--name TEXT" in result.output
+    assert "[required]" in result.output
+
+
 def test_parse_recipient_accepts_bare_email() -> None:
     assert _parse_recipient("user@example.com") == {"emailAddress": {"address": "user@example.com"}}
 

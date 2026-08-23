@@ -47,6 +47,15 @@ def register(mcp: FastMCP) -> None:
         return {"calendars": [slim(c) for c in cals]}
 
     @mcp.tool
+    async def create_calendar(
+        name: Annotated[str, Field(min_length=1, description="Calendar display name.")],
+        upn: Annotated[str | None, Field(default=None)] = None,
+    ) -> dict[str, Any]:
+        """Create an additional calendar owned by the user."""
+        ctx = get_context()
+        return await ctx.graph.post(f"{_user_root(upn)}/calendars", json={"name": name})
+
+    @mcp.tool
     async def list_events(
         calendar_id: Annotated[
             str | None,
