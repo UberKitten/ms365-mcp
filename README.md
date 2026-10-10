@@ -182,6 +182,11 @@ Or once on the GHCR image path, just `docker compose pull && docker compose up -
 - **Pagination.** List tools accept `max_pages` (default 1) to cap how many
   `@odata.nextLink` follows happen in a single tool call. Most list-style tools
   return up to `top * max_pages` items.
+- **Explicit nulls in the CLI.** Nullable primitive options with non-null
+  defaults expose a companion `--<option>-null` flag. For example,
+  `ms365 mail list-messages --folder-id-null` selects the user-level
+  `/messages` endpoint across mail folders, while omitting both folder flags
+  keeps the default Inbox scope.
 - **Bulk ops batch size.** Graph's `$batch` endpoint accepts up to 20 requests
   per call. Bulk tools chunk transparently and run chunks concurrently. Outlook
   service-level concurrency is capped to ~4 unordered requests per batch

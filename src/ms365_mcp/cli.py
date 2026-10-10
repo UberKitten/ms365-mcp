@@ -20,6 +20,7 @@ import sys
 from typing import TYPE_CHECKING, Any
 
 import click
+from click.core import ParameterSource
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -233,15 +234,20 @@ def _options_for_property(prop_name: str, raw_schema: dict[str, Any], required: 
 
     # 4. Primitives
     stype = schema.get("type")
+    options: list[click.Option]
     if stype == "boolean":
-        return [_make_bool_option(prop_name, base_flag, description, default, is_required)]
-    if stype == "integer":
-        return [_make_int_option(prop_name, base_flag, description, schema, default, is_required)]
-    if stype == "string":
-        return [_make_string_option(prop_name, base_flag, description, default, is_required)]
+        options = [_make_bool_option(prop_name, base_flag, description, default, is_required)]
+    elif stype == "integer":
+        options = [_make_int_option(prop_name, base_flag, description, schema, default, is_required)]
+    elif stype == "string":
+        options = [_make_string_option(prop_name, base_flag, description, default, is_required)]
+    else:
+        # 5. Fallback for genuine unions or unknown shapes
+        return [_make_json_option(prop_name, base_flag, description, default, is_required)]
 
-    # 5. Fallback for genuine unions or unknown shapes
-    return [_make_json_option(prop_name, base_flag, description, default, is_required)]
+    if was_optional and default is not None:
+        options.append(_make_null_option(prop_name, base_flag))
+    return options
 
 
 def _make_string_option(prop: str, flag: str, help_: str, default: Any, required: bool) -> click.Option:
@@ -252,6 +258,16 @@ def _make_string_option(prop: str, flag: str, help_: str, default: Any, required
         default=default,
         show_default=default is not None,
         help=help_ or None,
+    )
+
+
+def _make_null_option(prop: str, flag: str) -> click.Option:
+    """Expose explicit null separately from omission when a nullable property has a non-null default."""
+    return click.Option(
+        [f"{flag}-null", f"_{prop}_is_null"],
+        is_flag=True,
+        default=False,
+        help=f"Pass explicit null for {prop}, overriding its default.",
     )
 
 
@@ -429,15 +445,27 @@ def _make_item_body_options(prop: str, flag: str, help_: str, default: Any, requ
 # ---------------------------------------------------------------------------
 
 
-def _reassemble_args(properties: dict[str, dict[str, Any]], kwargs: dict[str, Any]) -> dict[str, Any]:
+def _reassemble_args(
+    properties: dict[str, dict[str, Any]],
+    kwargs: dict[str, Any],
+    *,
+    explicit_properties: set[str] | None = None,
+) -> dict[str, Any]:
     """Convert click's flat kwargs back into the dict the MCP tool expects.
 
-    Strips ``None`` values so pydantic defaults apply; folds the split
+    Strips omitted ``None`` values so pydantic defaults apply; preserves null
+    selected through a generated ``--<property>-null`` flag; and folds split
     DateTimeTimeZone / ItemBody flags back into nested objects.
     """
+    explicit_properties = explicit_properties or set()
     out: dict[str, Any] = {}
     for prop, raw_schema in properties.items():
         schema, _ = _unwrap_optional(raw_schema)
+        if kwargs.get(f"_{prop}_is_null"):
+            if prop in explicit_properties:
+                raise click.UsageError(f"--{_kebab(prop)} and --{_kebab(prop)}-null are mutually exclusive")
+            out[prop] = None
+            continue
         explicit_list = kwargs.get(f"_{prop}_json")
         if explicit_list is not None:
             if kwargs.get(prop) not in (None, ()):
@@ -488,8 +516,12 @@ def _make_command(tool: FunctionTool) -> click.Command:
 
     def _callback(**kwargs: Any) -> None:
         raw = kwargs.pop("_raw", False)
+        ctx = click.get_current_context()
+        explicit_properties = {
+            prop for prop in properties if ctx.get_parameter_source(prop) is ParameterSource.COMMANDLINE
+        }
         # Drop sentinel flags belonging to compound adapters from the user-visible kwargs.
-        tool_args = _reassemble_args(properties, kwargs)
+        tool_args = _reassemble_args(properties, kwargs, explicit_properties=explicit_properties)
         _dispatch(tool.name, tool_args, raw=raw)
 
     return click.Command(

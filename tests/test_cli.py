@@ -199,3 +199,50 @@ def test_update_message_categories_forms_are_mutually_exclusive(monkeypatch) -> 
     )
     assert result.exit_code != 0
     assert "--categories and --categories-json are mutually exclusive" in result.output
+
+
+def test_list_messages_folder_id_distinguishes_omission_null_and_value(monkeypatch) -> None:
+    calls: list[tuple[str, dict[str, object], bool]] = []
+
+    def capture(tool_name: str, args: dict[str, object], *, raw: bool) -> None:
+        calls.append((tool_name, args, raw))
+
+    monkeypatch.setattr(cli, "_dispatch", capture)
+    root = _build_root()
+    runner = CliRunner()
+
+    omitted = runner.invoke(root, ["mail", "list-messages", "--raw"])
+    assert omitted.exit_code == 0
+    assert calls.pop()[1]["folder_id"] == "inbox"
+
+    explicit_null = runner.invoke(root, ["mail", "list-messages", "--folder-id-null", "--raw"])
+    assert explicit_null.exit_code == 0
+    assert calls.pop()[1]["folder_id"] is None
+
+    explicit_value = runner.invoke(root, ["mail", "list-messages", "--folder-id", "archive", "--raw"])
+    assert explicit_value.exit_code == 0
+    assert calls.pop()[1]["folder_id"] == "archive"
+
+
+def test_list_messages_folder_id_and_null_are_mutually_exclusive(monkeypatch) -> None:
+    monkeypatch.setattr(cli, "_dispatch", lambda *_args, **_kwargs: None)
+    root = _build_root()
+    runner = CliRunner()
+
+    result = runner.invoke(
+        root,
+        ["mail", "list-messages", "--folder-id", "archive", "--folder-id-null"],
+    )
+
+    assert result.exit_code != 0
+    assert "--folder-id and --folder-id-null are mutually exclusive" in result.output
+
+
+def test_list_messages_help_exposes_explicit_null_flag() -> None:
+    root = _build_root()
+    runner = CliRunner()
+
+    result = runner.invoke(root, ["mail", "list-messages", "--help"])
+
+    assert result.exit_code == 0
+    assert "--folder-id-null" in result.output
