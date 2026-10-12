@@ -87,18 +87,34 @@ def register(mcp: FastMCP) -> None:
     @mcp.tool
     async def list_mail_folders(
         upn: Annotated[str | None, Field(default=None, description="Override the default user UPN.")] = None,
+        parent_id: Annotated[
+            str | None,
+            Field(
+                default=None,
+                description=(
+                    "Parent folder id or well-known name (inbox, sentitems, drafts, ...). "
+                    "Omit to list root mail folders."
+                ),
+            ),
+        ] = None,
         include_hidden: Annotated[bool, Field(default=False)] = False,
-        top: Annotated[int, Field(default=100, ge=1, le=999)] = 100,
+        top: Annotated[
+            int,
+            Field(default=100, ge=1, le=999, description="Graph page size; all pages are returned."),
+        ] = 100,
     ) -> dict[str, Any]:
-        """List the user's mail folders (top-level + first level of child folders)."""
+        """List root mail folders, or the immediate children of a selected parent.
+
+        Follows every ``@odata.nextLink`` page returned by Graph.
+        """
         ctx = get_context()
         params: dict[str, str | int | bool | None] = {"$top": top}
         if include_hidden:
             params["includeHiddenFolders"] = "true"
-        folders = await ctx.graph.collect(
-            f"{_user_root(upn)}/mailFolders",
-            params=params,
-        )
+        path = f"{_user_root(upn)}/mailFolders"
+        if parent_id is not None:
+            path = f"{_user_root(upn)}{_folder_segment(parent_id)}/childFolders"
+        folders = await ctx.graph.collect(path, params=params)
         return {"folders": [slim(f) for f in folders]}
 
     @mcp.tool

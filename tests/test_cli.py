@@ -246,3 +246,16 @@ def test_list_messages_help_exposes_explicit_null_flag() -> None:
 
     assert result.exit_code == 0
     assert "--folder-id-null" in result.output
+
+
+def test_list_mail_folders_help_distinguishes_root_and_children() -> None:
+    root = _build_root()
+    runner = CliRunner()
+
+    result = runner.invoke(root, ["mail", "list-mail-folders", "--help"])
+
+    assert result.exit_code == 0
+    help_text = " ".join(result.output.split())
+    assert "--parent-id TEXT" in help_text
+    assert "Omit to list root mail folders." in help_text
+    assert "Graph page size; all pages are returned." in help_text

@@ -18,7 +18,7 @@ Microsoft Graph `.default` scope.
 
 | Module | Tools | Notes |
 | --- | --- | --- |
-| `tools.mail` | `list_mail_folders`, `get_mail_folder`, `create_mail_folder`, `rename_mail_folder`, `move_mail_folder`, `delete_mail_folder`, `list_messages`, `get_message`, `get_message_raw`, `update_message`, `mark_read`, `mark_unread`, `delete_message`, `move_message`, `copy_message`, `send_mail`, `create_draft`, `send_draft`, `reply_mail`, `reply_all_mail`, `forward_mail`, `list_attachments`, `get_attachment`, `bulk_move_messages`, `bulk_delete_messages`, `bulk_update_messages`, `find_messages_from` | Bulk ops use Graph `$batch` (20/req); folder ids accept well-known names (`inbox`, `sentitems`, etc.); `list_messages` enforces the documented `$filter`+`$orderby` restriction. |
+| `tools.mail` | `list_mail_folders`, `get_mail_folder`, `create_mail_folder`, `rename_mail_folder`, `move_mail_folder`, `delete_mail_folder`, `list_messages`, `get_message`, `get_message_raw`, `update_message`, `mark_read`, `mark_unread`, `delete_message`, `move_message`, `copy_message`, `send_mail`, `create_draft`, `send_draft`, `reply_mail`, `reply_all_mail`, `forward_mail`, `list_attachments`, `get_attachment`, `bulk_move_messages`, `bulk_delete_messages`, `bulk_update_messages`, `find_messages_from` | Bulk ops use Graph `$batch` (20/req); folder ids accept well-known names (`inbox`, `sentitems`, etc.); `list_mail_folders` lists root folders by default or immediate children when given `parent_id`; `list_messages` enforces the documented `$filter`+`$orderby` restriction. |
 | `tools.calendar` | `list_calendars`, `list_events`, `get_event`, `list_calendar_view`, `create_event`, `update_event`, `delete_event`, `accept_event`, `decline_event`, `tentatively_accept_event`, `get_schedule`, `find_meeting_times` | `find_meeting_times` returns a structured error — Graph blocks `findMeetingTimes` for app-only auth; use `get_schedule` and compute candidates client-side. |
 | `tools.rules` | `list_inbox_rules`, `get_inbox_rule`, `create_inbox_rule`, `update_inbox_rule`, `delete_inbox_rule`, `reorder_inbox_rules` | Full `messageRulePredicates` + `messageRuleActions` schema; reorder uses `$batch`. |
 | `tools.tasks` | `list_task_lists`, `create_task_list`, `update_task_list`, `delete_task_list`, `list_tasks`, `get_task`, `create_task`, `update_task`, `delete_task`, `complete_task`, `list_task_checklist_items`, `add_task_checklist_item`, `update_task_checklist_item`, `delete_task_checklist_item` | Microsoft To Do. |
@@ -182,6 +182,10 @@ Or once on the GHCR image path, just `docker compose pull && docker compose up -
 - **Pagination.** List tools accept `max_pages` (default 1) to cap how many
   `@odata.nextLink` follows happen in a single tool call. Most list-style tools
   return up to `top * max_pages` items.
+- **Mail folders.** `list_mail_folders` lists the mailbox root when
+  `parent_id` is omitted. Pass a Graph folder id or well-known name such as
+  `inbox` to list that folder's immediate children. It follows every
+  `@odata.nextLink`; `top` controls Graph's page size, not a total-result cap.
 - **Explicit nulls in the CLI.** Nullable primitive options with non-null
   defaults expose a companion `--<option>-null` flag. For example,
   `ms365 mail list-messages --folder-id-null` selects the user-level
