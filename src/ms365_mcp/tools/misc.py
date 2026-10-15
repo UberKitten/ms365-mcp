@@ -9,6 +9,7 @@ from pydantic import Field
 from .._context import get_context
 from ..models import (
     AutoRepliesExternalAudience,
+    CategoryColor,
     AutoRepliesStatus,
     DateTimeTimeZone,
 )
@@ -52,6 +53,47 @@ def register(mcp: FastMCP) -> None:
         """Read the user's mailbox settings."""
         ctx = get_context()
         return await ctx.graph.get(f"{_user_root(upn)}/mailboxSettings")
+
+    @mcp.tool
+    async def list_master_categories(
+        top: Annotated[
+            int,
+            Field(default=100, ge=1, le=999, description="Graph page size; all pages are returned."),
+        ] = 100,
+        upn: Annotated[
+            str | None,
+            Field(default=None, description="Override the default user UPN."),
+        ] = None,
+    ) -> dict[str, Any]:
+        """List every category in the user's Outlook master category list."""
+        ctx = get_context()
+        categories = await ctx.graph.collect(
+            f"{_user_root(upn)}/outlook/masterCategories",
+            params={"$top": top},
+        )
+        return {"categories": categories, "count": len(categories)}
+
+    @mcp.tool
+    async def create_master_category(
+        display_name: Annotated[
+            str,
+            Field(min_length=1, description="Unique display name for the Outlook category."),
+        ],
+        color: Annotated[
+            CategoryColor,
+            Field(default="preset0", description="Outlook color preset (none or preset0 through preset24)."),
+        ] = "preset0",
+        upn: Annotated[
+            str | None,
+            Field(default=None, description="Override the default user UPN."),
+        ] = None,
+    ) -> dict[str, Any]:
+        """Create a persistent category in the user's Outlook master category list."""
+        ctx = get_context()
+        return await ctx.graph.post(
+            f"{_user_root(upn)}/outlook/masterCategories",
+            json={"displayName": display_name, "color": color},
+        )
 
     @mcp.tool
     async def set_automatic_replies(

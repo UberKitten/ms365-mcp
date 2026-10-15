@@ -14,7 +14,7 @@ Microsoft Graph `.default` scope.
 
 ## Tool surface
 
-64 tools across six modules:
+72 tools across six modules:
 
 | Module | Tools | Notes |
 | --- | --- | --- |
@@ -23,7 +23,7 @@ Microsoft Graph `.default` scope.
 | `tools.rules` | `list_inbox_rules`, `get_inbox_rule`, `create_inbox_rule`, `update_inbox_rule`, `delete_inbox_rule`, `reorder_inbox_rules` | Full `messageRulePredicates` + `messageRuleActions` schema; reorder uses `$batch`. |
 | `tools.tasks` | `list_task_lists`, `create_task_list`, `update_task_list`, `delete_task_list`, `list_tasks`, `get_task`, `create_task`, `update_task`, `delete_task`, `complete_task`, `list_task_checklist_items`, `add_task_checklist_item`, `update_task_checklist_item`, `delete_task_checklist_item` | Microsoft To Do. |
 | `tools.contacts` | `list_contact_folders`, `list_contacts`, `search_contacts`, `get_contact`, `create_contact`, `update_contact`, `delete_contact` | Full contact schema. |
-| `tools.misc` | `get_user_profile`, `get_mailbox_settings`, `set_automatic_replies` | OOO scheduling, mailbox tz/working hours. |
+| `tools.misc` | `get_user_profile`, `get_mailbox_settings`, `list_master_categories`, `create_master_category`, `set_automatic_replies` | Outlook master-category list/create, OOO scheduling, mailbox tz/working hours. |
 
 ## Microsoft Entra app registration
 
@@ -186,6 +186,10 @@ Or once on the GHCR image path, just `docker compose pull && docker compose up -
   `parent_id` is omitted. Pass a Graph folder id or well-known name such as
   `inbox` to list that folder's immediate children. It follows every
   `@odata.nextLink`; `top` controls Graph's page size, not a total-result cap.
+- **Outlook master categories.** `list_master_categories` follows every
+  `@odata.nextLink`; `top` controls Graph's page size. `create_master_category`
+  requires a unique display name and accepts `none` or `preset0` through
+  `preset24` (default `preset0`).
 - **Explicit nulls in the CLI.** Nullable primitive options with non-null
   defaults expose a companion `--<option>-null` flag. For example,
   `ms365 mail list-messages --folder-id-null` selects the user-level

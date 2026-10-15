@@ -88,6 +88,50 @@ def test_create_calendar_requires_name() -> None:
     assert "[required]" in result.output
 
 
+def test_master_category_commands_expose_validated_inputs(monkeypatch) -> None:
+    calls: list[tuple[str, dict[str, object], bool]] = []
+
+    def capture(tool_name: str, args: dict[str, object], *, raw: bool) -> None:
+        calls.append((tool_name, args, raw))
+
+    monkeypatch.setattr(cli, "_dispatch", capture)
+    root = _build_root()
+    runner = CliRunner()
+
+    help_result = runner.invoke(root, ["misc", "create-master-category", "--help"])
+    assert help_result.exit_code == 0
+    help_text = " ".join(help_result.output.split())
+    assert "--display-name TEXT" in help_text
+    assert "[required]" in help_text
+    assert "--color [none|preset0|preset1|" in help_text
+
+    create_result = runner.invoke(
+        root,
+        ["misc", "create-master-category", "--display-name", "Sort → Notices"],
+    )
+    assert create_result.exit_code == 0
+    assert calls.pop() == (
+        "create_master_category",
+        {"display_name": "Sort → Notices", "color": "preset0"},
+        False,
+    )
+
+    invalid_result = runner.invoke(
+        root,
+        [
+            "misc",
+            "create-master-category",
+            "--display-name",
+            "Sort → Notices",
+            "--color",
+            "red",
+        ],
+    )
+    assert invalid_result.exit_code == 2
+    assert "Invalid value for '--color'" in invalid_result.output
+    assert calls == []
+
+
 def test_parse_recipient_accepts_bare_email() -> None:
     assert _parse_recipient("user@example.com") == {"emailAddress": {"address": "user@example.com"}}
 
