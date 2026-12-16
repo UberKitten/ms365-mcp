@@ -13,9 +13,13 @@ or env vars are required.
 
 from __future__ import annotations
 
-from click.testing import CliRunner
+from unittest.mock import AsyncMock, Mock
 
-import ms365_mcp.cli as cli
+from click.testing import CliRunner
+from fastmcp import FastMCP
+import pytest
+
+from ms365_mcp import cli
 from ms365_mcp.cli import (
     _build_root,
     _is_datetime_tz_object,
@@ -26,6 +30,8 @@ from ms365_mcp.cli import (
     _reassemble_args,
     _unwrap_optional,
 )
+from ms365_mcp.graph import GraphClient
+from ms365_mcp.tools import calendar
 
 
 def test_root_help_lists_all_domain_groups() -> None:
@@ -76,6 +82,124 @@ def test_create_event_exposes_datetime_tz_flags() -> None:
         "--no-is-reminder-on",
     ):
         assert flag in result.output, f"create-event missing flag {flag}"
+
+
+@pytest.fixture(scope="module")
+def event_cli():
+    app = FastMCP(name="test-events")
+    calendar.register(app)
+    return _build_root(), app
+
+
+@pytest.fixture
+def invoke_event(event_cli, monkeypatch):
+    root, app = event_cli
+    graph = AsyncMock(spec=GraphClient)
+    graph.post.return_value = graph.patch.return_value = {"id": "event"}
+    ctx = Mock(graph=graph)
+    ctx.resolve_upn.return_value = "user@example.com"
+    monkeypatch.setattr(calendar, "get_context", lambda: ctx)
+    monkeypatch.setattr(cli, "_get_app", lambda: app)
+
+    def invoke(command: str, *flags: str):
+        return CliRunner().invoke(root, ["calendar", command, *flags])
+
+    return invoke, graph
+
+
+_CREATE = ("create-event", "--subject", "Holiday")
+_UPDATE = ("update-event", "--event-id", "event")
+_ZONE = "America/Los_Angeles"
+
+
+@pytest.mark.parametrize("command", [_CREATE, _UPDATE])
+@pytest.mark.parametrize("tz", [("--start-tz", _ZONE), ("--end-tz", _ZONE), ("--start-tz", _ZONE, "--end-tz", _ZONE)])
+def test_all_day_shared_zone_and_exclusive_end(invoke_event, command, tz):
+    invoke, graph = invoke_event
+    result = invoke(*command, "--start", "2026-12-20", "--end", "2026-12-23T00:00:00", *tz, "--is-all-day")
+    assert result.exit_code == 0, result.output
+    payload = {
+        "isAllDay": True,
+        "start": {"dateTime": "2026-12-20T00:00:00", "timeZone": _ZONE},
+        "end": {"dateTime": "2026-12-23T00:00:00", "timeZone": _ZONE},
+    }
+    if command == _CREATE:
+        graph.post.assert_awaited_once_with(
+            "/users/user@example.com/calendar/events", json={"subject": "Holiday", **payload}
+        )
+    else:
+        graph.patch.assert_awaited_once_with("/users/user@example.com/events/event", json=payload)
+
+
+@pytest.mark.parametrize(("flags", "zone"), [((), "UTC"), (("--start-tz", _ZONE), _ZONE)])
+def test_create_one_day(invoke_event, flags, zone):
+    invoke, graph = invoke_event
+    result = invoke(*_CREATE, "--is-all-day", "--start", "2026-12-20", *flags)
+    assert result.exit_code == 0, result.output
+    graph.post.assert_awaited_once_with(
+        "/users/user@example.com/calendar/events",
+        json={
+            "subject": "Holiday",
+            "isAllDay": True,
+            "start": {"dateTime": "2026-12-20T00:00:00", "timeZone": zone},
+            "end": {"dateTime": "2026-12-21T00:00:00", "timeZone": zone},
+        },
+    )
+
+
+@pytest.mark.parametrize("command", [_CREATE, _UPDATE])
+@pytest.mark.parametrize("flag", [(), ("--no-is-all-day",)])
+def test_timed_events_keep_independent_zones(invoke_event, command, flag):
+    invoke, graph = invoke_event
+    start, end = "2026-12-20T10:00:00", "2026-12-20T19:00:00"
+    result = invoke(*command, "--start", start, "--start-tz", _ZONE, "--end", end, *flag)
+    assert result.exit_code == 0, result.output
+    call = graph.post if command == _CREATE else graph.patch
+    expected: dict[str, object] = {
+        "start": {"dateTime": start, "timeZone": _ZONE},
+        "end": {"dateTime": end, "timeZone": "UTC"},
+    }
+    if flag:
+        expected["isAllDay"] = False
+    if command == _CREATE:
+        expected["subject"] = "Holiday"
+    assert call.await_args.kwargs["json"] == expected
+
+
+@pytest.mark.parametrize(
+    ("args", "error"),
+    [
+        ((*_CREATE, "--start", "2026-12-20T10:00:00"), "--end"),
+        ((*_CREATE, "--start", "2026-12-20", "--is-all-day", "--end-tz", _ZONE), "--end-tz requires --end"),
+        ((*_UPDATE, "--is-all-day", "--start", "2026-12-20"), "both start and end"),
+        ((*_UPDATE, "--no-is-all-day"), "both start and end"),
+        ((*_UPDATE, "--start", "2026-12-20"), "--is-all-day"),
+        ((*_CREATE, "--is-all-day", "--start", "2026-12-20T01:00:00"), "midnight"),
+        ((*_CREATE, "--is-all-day", "--start", "2026-12-20", "--start-tz", ""), "same time zone"),
+        (
+            (
+                *_UPDATE,
+                "--is-all-day",
+                "--start",
+                "2026-12-20",
+                "--end",
+                "2026-12-21",
+                "--start-tz",
+                _ZONE,
+                "--end-tz",
+                "UTC",
+            ),
+            "same time zone",
+        ),
+    ],
+)
+def test_invalid_event_cli_never_writes(invoke_event, args, error):
+    invoke, graph = invoke_event
+    result = invoke(*args)
+    assert result.exit_code != 0
+    assert error in result.output
+    graph.post.assert_not_called()
+    graph.patch.assert_not_called()
 
 
 def test_create_calendar_requires_name() -> None:

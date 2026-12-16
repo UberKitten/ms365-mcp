@@ -164,9 +164,7 @@ def _json_callback(_ctx: click.Context, _param: click.Parameter, value: str | No
         raise click.BadParameter(msg) from exc
 
 
-def _string_list_json_callback(
-    ctx: click.Context, param: click.Parameter, value: str | None
-) -> list[str] | None:
+def _string_list_json_callback(ctx: click.Context, param: click.Parameter, value: str | None) -> list[str] | None:
     """Parse and validate an explicit JSON string array."""
     parsed = _json_callback(ctx, param, value)
     if parsed is None:
@@ -214,6 +212,8 @@ def _options_for_property(prop_name: str, raw_schema: dict[str, Any], required: 
         if _is_email_address_object(schema):
             return [_make_email_address_option(prop_name, base_flag, description, default, is_required)]
         if _is_datetime_tz_object(schema):
+            if prop_name in {"start", "end"}:
+                description = raw_schema.get("description") or description
             return _make_datetime_tz_options(prop_name, base_flag, description, default, is_required)
         if _is_item_body_object(schema):
             return _make_item_body_options(prop_name, base_flag, description, default, is_required)
@@ -399,21 +399,27 @@ def _make_email_address_option(prop: str, flag: str, help_: str, default: Any, r
 def _make_datetime_tz_options(prop: str, flag: str, help_: str, default: Any, required: bool) -> list[click.Option]:
     """Expand a DateTimeTimeZone block into two flags: --<prop> ISO + --<prop>-tz IANA."""
     tz_flag = f"{flag}-tz"
+    event_time = prop in {"start", "end"}
+    tz_default = (default or {}).get("timeZone", "UTC") if isinstance(default, dict) else "UTC"
     return [
         click.Option(
             [flag, f"_{prop}_iso"],
             type=str,
             required=required,
             default=(default or {}).get("dateTime") if isinstance(default, dict) else None,
-            help=(help_ or "") + " — ISO 8601, e.g. 2026-05-20T15:00:00",
+            help=help_ if event_time else (help_ or "") + " — ISO 8601, e.g. 2026-05-20T15:00:00",
         ),
         click.Option(
             [tz_flag, f"_{prop}_tz"],
             type=str,
             required=False,
-            default=(default or {}).get("timeZone", "UTC") if isinstance(default, dict) else "UTC",
-            show_default=True,
-            help=f"IANA timezone for {prop} (e.g. America/Los_Angeles).",
+            default=None if event_time else tz_default,
+            show_default=not event_time,
+            help=(
+                "Time zone (e.g. America/Los_Angeles). Defaults to UTC; shared with --is-all-day."
+                if event_time
+                else f"IANA timezone for {prop} (e.g. America/Los_Angeles)."
+            ),
         ),
     ]
 
@@ -468,7 +474,7 @@ def _reassemble_args(
             continue
         explicit_list = kwargs.get(f"_{prop}_json")
         if explicit_list is not None:
-            if kwargs.get(prop) not in (None, ()):
+            if kwargs.get(prop):
                 raise click.UsageError(f"--{_kebab(prop)} and --{_kebab(prop)}-json are mutually exclusive")
             out[prop] = explicit_list
             continue
@@ -476,6 +482,15 @@ def _reassemble_args(
         if schema.get("type") == "object" and _is_datetime_tz_object(schema):
             iso = kwargs.get(f"_{prop}_iso")
             tz = kwargs.get(f"_{prop}_tz")
+            if kwargs.get("is_all_day") and prop in {"start", "end"}:
+                if iso is None and tz is not None:
+                    raise click.UsageError(f"--{prop}-tz requires --{prop}.")
+                if tz is None:
+                    tz = kwargs.get("_start_tz" if prop == "end" else "_end_tz")
+                if tz is not None and not tz.strip():
+                    raise click.UsageError(
+                        "All-day events require the same time zone for both dates; omit blank zones."
+                    )
             if iso is not None:
                 out[prop] = {"dateTime": iso, "timeZone": tz or "UTC"}
             continue
@@ -522,6 +537,8 @@ def _make_command(tool: FunctionTool) -> click.Command:
         }
         # Drop sentinel flags belonging to compound adapters from the user-visible kwargs.
         tool_args = _reassemble_args(properties, kwargs, explicit_properties=explicit_properties)
+        if tool.name == "create_event" and not tool_args.get("is_all_day") and "end" not in tool_args:
+            raise click.UsageError("Timed events require --end. For one day, use --is-all-day with --start YYYY-MM-DD.")
         _dispatch(tool.name, tool_args, raw=raw)
 
     return click.Command(

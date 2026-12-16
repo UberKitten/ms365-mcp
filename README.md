@@ -207,8 +207,15 @@ Or once on the GHCR image path, just `docker compose pull && docker compose up -
   (perf). Pass `include_body=True` to add the full `body` field to each item.
 - **DateTimeTimeZone.** Graph's `dateTimeTimeZone` shape is
   `{"dateTime": "2026-05-20T14:00:00", "timeZone": "Pacific Standard Time"}`.
-  Pass the wall time without an offset; the time zone is a Windows TZ name
-  (or `UTC`).
+  Pass the wall time without an offset and a time zone such as `UTC`,
+  `Pacific Standard Time` or `America/Los_Angeles`.
+- **All-day events.** `create_event` and `update_event` accept `is_all_day=true`
+  with `dateTime` values of `YYYY-MM-DD` or local midnight in the same zone.
+  The end is exclusive. For one day, omit the end on creation:
+  `ms365 calendar create-event --subject Holiday --is-all-day --start 2026-12-20 --start-tz America/Los_Angeles`.
+  On update, supply both bounds when setting either mode. Use `--no-is-all-day`
+  with two timestamps to switch back to timed. Timed CLI zones default to UTC
+  independently; with `--is-all-day`, one zone flag sets both.
 
 ## License
 

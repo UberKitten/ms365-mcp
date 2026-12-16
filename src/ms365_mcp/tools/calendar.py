@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from datetime import date, timedelta
+import re
 from typing import TYPE_CHECKING, Annotated, Any
 
+from fastmcp.exceptions import ToolError
 from pydantic import Field
 
 from .._context import get_context
@@ -32,6 +35,58 @@ def _calendar_root(upn: str | None, calendar_id: str | None) -> str:
     if calendar_id is None:
         return f"{base}/calendar"
     return f"{base}/calendars/{calendar_id}"
+
+
+def _all_day_date(value: str, field: str) -> date:
+    """Accept local midnight, including Graph's seven-digit zero fraction."""
+    if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T00:00(?::00(?:\.0+)?)?)?", value):
+        try:
+            return date.fromisoformat(value[:10])
+        except ValueError:
+            pass
+    raise ToolError(f"All-day {field} must be a valid YYYY-MM-DD or local midnight (T00:00:00) without an offset.")
+
+
+def _event_times(
+    start: DateTimeTimeZone | None,
+    end: DateTimeTimeZone | None,
+    is_all_day: bool | None,
+    *,
+    creating: bool,
+) -> dict[str, Any]:
+    if is_all_day is not None and not creating and (start is None or end is None):
+        raise ToolError("Supply both start and end when setting is_all_day on update. Omit the flag to keep the mode.")
+
+    if is_all_day and start is not None:
+        zone = start.time_zone
+        if not zone.strip() or (end is not None and end.time_zone != zone):
+            raise ToolError("All-day start and end must use the same time zone. In the CLI, set only --start-tz.")
+        first = _all_day_date(start.date_time, "start")
+        if end is None:
+            if first == date.max:
+                raise ToolError("All-day start must allow a next-day end before year 10000.")
+            stop = first + timedelta(days=1)
+        else:
+            stop = _all_day_date(end.date_time, "end")
+            if stop <= first:
+                raise ToolError("All-day end is exclusive and must be after start. For one day, use the next date.")
+        return {
+            "isAllDay": True,
+            "start": {"dateTime": f"{first}T00:00:00", "timeZone": zone},
+            "end": {"dateTime": f"{stop}T00:00:00", "timeZone": zone},
+        }
+
+    if creating and end is None:
+        raise ToolError("Timed events require end. For a single all-day event, set is_all_day=true.")
+    times: dict[str, Any] = {}
+    if is_all_day is False:
+        times["isAllDay"] = False
+    for field, value in (("start", start), ("end", end)):
+        if value is not None:
+            if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value.date_time):
+                raise ToolError(f"Date-only {field} requires is_all_day=true (--is-all-day). Otherwise include a time.")
+            times[field] = value.model_dump(by_alias=True)
+    return times
 
 
 def register(mcp: FastMCP) -> None:
@@ -155,8 +210,11 @@ def register(mcp: FastMCP) -> None:
     @mcp.tool
     async def create_event(
         subject: Annotated[str, Field(description="Subject / title of the event.")],
-        start: Annotated[DateTimeTimeZone, Field(description="Start dateTime + timeZone.")],
-        end: Annotated[DateTimeTimeZone, Field(description="End dateTime + timeZone.")],
+        start: Annotated[DateTimeTimeZone, Field(description="Local ISO date and time, or YYYY-MM-DD for all-day.")],
+        end: Annotated[
+            DateTimeTimeZone | None,
+            Field(default=None, description="Required for timed events. All-day: exclusive; omit for one day."),
+        ] = None,
         body: Annotated[ItemBody | None, Field(default=None)] = None,
         location: Annotated[Location | None, Field(default=None)] = None,
         attendees: Annotated[list[Attendee] | None, Field(default=None)] = None,
@@ -174,14 +232,21 @@ def register(mcp: FastMCP) -> None:
         allow_new_time_proposals: Annotated[bool | None, Field(default=None)] = None,
         calendar_id: Annotated[str | None, Field(default=None)] = None,
         upn: Annotated[str | None, Field(default=None)] = None,
+        is_all_day: Annotated[
+            bool | None,
+            Field(default=None, description="Create an all-day event instead of a timed one."),
+        ] = None,
     ) -> dict[str, Any]:
-        """Create a calendar event."""
+        """Create a calendar event. Timed events require both start and end.
+
+        For one day, use --is-all-day --start 2026-12-20. For multiple days,
+        set --end to the first excluded date. Use dates or local midnight
+        (T00:00:00) without an offset. Supply the same timeZone on each
+        bound; in the CLI, --start-tz alone sets both with --is-all-day.
+        """
         ctx = get_context()
-        event_body: dict[str, Any] = {
-            "subject": subject,
-            "start": start.model_dump(by_alias=True),
-            "end": end.model_dump(by_alias=True),
-        }
+        event_body = _event_times(start, end, is_all_day, creating=True)
+        event_body["subject"] = subject
         if body is not None:
             event_body["body"] = body.model_dump(by_alias=True, exclude_none=True)
         if location is not None:
@@ -213,8 +278,14 @@ def register(mcp: FastMCP) -> None:
         event_id: Annotated[str, Field(description="Event id.")],
         subject: Annotated[str | None, Field(default=None)] = None,
         body: Annotated[ItemBody | None, Field(default=None)] = None,
-        start: Annotated[DateTimeTimeZone | None, Field(default=None)] = None,
-        end: Annotated[DateTimeTimeZone | None, Field(default=None)] = None,
+        start: Annotated[
+            DateTimeTimeZone | None,
+            Field(default=None, description="Local ISO date and time, or YYYY-MM-DD for all-day."),
+        ] = None,
+        end: Annotated[
+            DateTimeTimeZone | None,
+            Field(default=None, description="Local ISO date and time, or exclusive end date for all-day."),
+        ] = None,
         location: Annotated[Location | None, Field(default=None)] = None,
         attendees: Annotated[list[Attendee] | None, Field(default=None)] = None,
         recurrence: Annotated[PatternedRecurrence | None, Field(default=None)] = None,
@@ -223,18 +294,25 @@ def register(mcp: FastMCP) -> None:
         show_as: Annotated[ShowAs | None, Field(default=None)] = None,
         reminder_minutes_before_start: Annotated[int | None, Field(default=None, ge=0)] = None,
         upn: Annotated[str | None, Field(default=None)] = None,
+        is_all_day: Annotated[
+            bool | None,
+            Field(default=None, description="Set all-day or timed mode. Omit to keep the current mode."),
+        ] = None,
     ) -> dict[str, Any]:
-        """Partially update an event."""
+        """Partially update an event. Setting either mode requires start and end.
+
+        For one day, use --is-all-day --start 2026-12-20 --end 2026-12-21.
+        The end is exclusive. Use dates or local midnight (T00:00:00) without
+        an offset. Supply the same timeZone on each bound; in the CLI,
+        --start-tz alone sets both with --is-all-day. To switch to timed,
+        use --no-is-all-day with two timestamps.
+        """
         ctx = get_context()
-        patch: dict[str, Any] = {}
+        patch = _event_times(start, end, is_all_day, creating=False)
         if subject is not None:
             patch["subject"] = subject
         if body is not None:
             patch["body"] = body.model_dump(by_alias=True, exclude_none=True)
-        if start is not None:
-            patch["start"] = start.model_dump(by_alias=True)
-        if end is not None:
-            patch["end"] = end.model_dump(by_alias=True)
         if location is not None:
             patch["location"] = location.model_dump(by_alias=True)
         if attendees is not None:
