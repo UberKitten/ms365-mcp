@@ -31,7 +31,7 @@ dependencies = [
 dev = [
     "basedpyright>=1.31.7",
     "prek",
-    "ruff",
+    "ruff>=0.17.7",
     "ty",
     "poethepoet",
     "pytest",
@@ -103,28 +103,28 @@ select = [
     "ARG",    # flake8-unused-arguments
     "FBT",    # flake8-boolean-trap
     "RET",    # flake8-return
-    "TCH",    # flake8-type-checking
+    "TC",    # flake8-type-checking
 ]
 
 ignore = [
-    "E501",
-    "S603",
-    "S607",
-    "PLR0913",  # too many args — graph tool signatures are intentionally wide
-    "PLR0911",  # too many returns — error-handling paths in graph tools
-    "PLR0912",  # too many branches
-    "PLR0915",  # too many statements
-    "PLR0917",  # too many positional args (preview)
-    "PLR6301",  # method could be function (preview, noisy)
-    "PLR2004",  # magic values: 200/300/400 HTTP codes are clearer inline
-    "TC001",    # pydantic model annotations must be runtime-resolvable for Annotated[...]
-    "TC002",    # ditto
-    "TC003",    # ditto
-    "FBT001",   # boolean positional args: fine for internal helpers
-    "FBT002",   # boolean default args: fine for tool flags
-    "C901",     # complexity in register() funcs is unavoidable (many tools)
-    "RUF067",   # tools/__init__.py intentionally has register_all()
-    "SIM105",   # contextlib.suppress is sometimes less readable
+    "line-too-long",
+    "subprocess-without-shell-equals-true",
+    "start-process-with-partial-path",
+    "too-many-parameters",  # too many args — graph tool signatures are intentionally wide
+    "too-many-return-statements",  # too many returns — error-handling paths in graph tools
+    "too-many-branches",  # too many branches
+    "too-many-statements",  # too many statements
+    "too-many-positional-parameters",  # too many positional args (preview)
+    "unused-self",  # method could be function (preview, noisy)
+    "magic-value-comparison",  # magic values: 200/300/400 HTTP codes are clearer inline
+    "typing-only-first-party-import",    # pydantic model annotations must be runtime-resolvable for Annotated[...]
+    "typing-only-third-party-import",    # ditto
+    "typing-only-standard-library-import",    # ditto
+    "boolean-annotated-positional-parameter",   # boolean positional args: fine for internal helpers
+    "boolean-positional-parameter-default",   # boolean default args: fine for tool flags
+    "complex-structure",     # complexity in register() funcs is unavoidable (many tools)
+    "non-empty-init-module",   # tools/__init__.py intentionally has register_all()
+    "suppressible-exception",   # contextlib.suppress is sometimes less readable
 ]
 
 [tool.ruff.lint.mccabe]
@@ -134,10 +134,10 @@ max-complexity = 12
 max-nested-blocks = 4
 
 [tool.ruff.lint.per-file-ignores]
-"__init__.py" = ["F401"]
-"tests/**/*.py" = ["S101", "PLR2004", "ANN", "FBT", "PLC2701", "PLC0415"]
-"src/ms365_mcp/__main__.py" = ["T20", "PLC0415"]  # CLI prints fine; deferred imports in cleanup
-"src/ms365_mcp/cli.py" = ["T20", "PLC0415", "ARG001", "ANN401"]  # click-style CLI: prints, lazy imports, Any in dispatch
+"__init__.py" = ["unused-import"]
+"tests/**/*.py" = ["assert", "magic-value-comparison", "ANN", "FBT", "import-private-name", "import-outside-top-level"]
+"src/ms365_mcp/__main__.py" = ["T20", "import-outside-top-level"]  # CLI prints fine; deferred imports in cleanup
+"src/ms365_mcp/cli.py" = ["T20", "import-outside-top-level", "unused-function-parameter", "any-type"]  # click-style CLI: prints, lazy imports, Any in dispatch
 
 [tool.ruff.lint.isort]
 known-first-party = ["ms365_mcp"]

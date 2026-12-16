@@ -9,8 +9,8 @@ from pydantic import Field
 from .._context import get_context
 from ..models import (
     AutoRepliesExternalAudience,
-    CategoryColor,
     AutoRepliesStatus,
+    CategoryColor,
     DateTimeTimeZone,
 )
 

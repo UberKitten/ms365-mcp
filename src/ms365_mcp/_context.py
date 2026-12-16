@@ -31,7 +31,7 @@ _ctx: ServerContext | None = None
 
 def set_context(ctx: ServerContext) -> None:
     """Install the global server context. Called once at startup."""
-    global _ctx  # noqa: PLW0603 - intentional module-level singleton
+    global _ctx  # ruff: ignore[global-statement] - intentional module-level singleton
     _ctx = ctx
 
 

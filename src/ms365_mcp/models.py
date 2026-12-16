@@ -82,8 +82,6 @@ CategoryColor = Literal[
 ]
 
 
-
-
 class StrictModel(BaseModel):
     """Pydantic base that forbids unknown fields — catches schema typos early."""
 

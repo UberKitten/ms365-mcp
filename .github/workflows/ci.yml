@@ -46,7 +46,7 @@ jobs:
         run: uv run basedpyright --level error
 
       - name: ty type check
-        run: uv run ty check .
+        run: uv run ty check . --python "$(command -v python)"
 
       - name: pytest
         run: uv run pytest

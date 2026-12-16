@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     default_upn: str = Field(..., description="Default user principal name for /users/{upn}/... calls.")
 
     # HTTP server bind.
-    host: str = Field(default="0.0.0.0", description="Bind address for the streamable HTTP server.")  # noqa: S104
+    host: str = Field(default="0.0.0.0", description="Bind address for the streamable HTTP server.")  # ruff: ignore[hardcoded-bind-all-interfaces]
     port: int = Field(default=8000, ge=1, le=65535, description="Bind port for the streamable HTTP server.")
     path: str = Field(default="/mcp", description="URL path the FastMCP HTTP transport mounts at.")
 

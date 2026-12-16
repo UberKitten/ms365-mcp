@@ -10,8 +10,16 @@ import httpx
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Mapping
+    from typing import TypedDict, Unpack
 
     from .auth import TokenProvider
+
+    class _RequestOptions(TypedDict, total=False):
+        params: Mapping[str, str | int | bool | None] | None
+        json: object | None
+        headers: Mapping[str, str] | None
+        expect_json: bool
+
 
 _LOG = logging.getLogger(__name__)
 
@@ -87,7 +95,7 @@ class GraphClient:
         json: object | None = None,
         headers: Mapping[str, str] | None = None,
         expect_json: bool = True,
-    ) -> Any:  # noqa: ANN401 - graph JSON is dict[str, Any] by nature
+    ) -> Any:  # ruff: ignore[any-type] - graph JSON is dict[str, Any] by nature
         """Issue a Graph request with retry and return parsed JSON (or raw bytes if ``expect_json`` is False)."""
         last_exc: Exception | None = None
         for attempt in range(self._max_retries):
@@ -143,20 +151,20 @@ class GraphClient:
         raise GraphError("retries exhausted") from last_exc
 
     # ----------------------------------------------------------- convenience
-    async def get(self, path: str, **kw: object) -> Any:  # noqa: ANN401
-        return await self.request("GET", path, **kw)  # type: ignore[arg-type]
+    async def get(self, path: str, **kw: Unpack[_RequestOptions]) -> Any:  # ruff: ignore[any-type]
+        return await self.request("GET", path, **kw)
 
-    async def post(self, path: str, **kw: object) -> Any:  # noqa: ANN401
-        return await self.request("POST", path, **kw)  # type: ignore[arg-type]
+    async def post(self, path: str, **kw: Unpack[_RequestOptions]) -> Any:  # ruff: ignore[any-type]
+        return await self.request("POST", path, **kw)
 
-    async def patch(self, path: str, **kw: object) -> Any:  # noqa: ANN401
-        return await self.request("PATCH", path, **kw)  # type: ignore[arg-type]
+    async def patch(self, path: str, **kw: Unpack[_RequestOptions]) -> Any:  # ruff: ignore[any-type]
+        return await self.request("PATCH", path, **kw)
 
-    async def put(self, path: str, **kw: object) -> Any:  # noqa: ANN401
-        return await self.request("PUT", path, **kw)  # type: ignore[arg-type]
+    async def put(self, path: str, **kw: Unpack[_RequestOptions]) -> Any:  # ruff: ignore[any-type]
+        return await self.request("PUT", path, **kw)
 
-    async def delete(self, path: str, **kw: object) -> Any:  # noqa: ANN401
-        return await self.request("DELETE", path, **kw)  # type: ignore[arg-type]
+    async def delete(self, path: str, **kw: Unpack[_RequestOptions]) -> Any:  # ruff: ignore[any-type]
+        return await self.request("DELETE", path, **kw)
 
     # ---------------------------------------------------------- pagination
     async def paginate(

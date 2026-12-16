@@ -41,7 +41,7 @@ def _get_app() -> FastMCP:
     Imports ServerContext + GraphClient and installs them as the global
     context the tool modules read. Idempotent — first call wins.
     """
-    global _app_singleton  # noqa: PLW0603 — intentional module-level singleton
+    global _app_singleton  # ruff: ignore[global-statement] — intentional module-level singleton
     if _app_singleton is not None:
         return _app_singleton
 
@@ -558,7 +558,7 @@ def _dispatch(tool_name: str, args: dict[str, Any], *, raw: bool) -> None:
 
     try:
         result = asyncio.run(_go())
-    except Exception as exc:  # noqa: BLE001 — surface any tool / Graph error as a click error
+    except Exception as exc:  # ruff: ignore[catch-exception-or-base-exception] — surface any tool / Graph error as a click error
         click.echo(f"error: {exc}", err=True)
         sys.exit(1)
 

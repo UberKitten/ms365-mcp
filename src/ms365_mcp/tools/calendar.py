@@ -423,9 +423,9 @@ def register(mcp: FastMCP) -> None:
 
     @mcp.tool
     def find_meeting_times(
-        attendees: Annotated[list[Recipient], Field(description="Required + optional attendees.")],  # noqa: ARG001
-        duration_minutes: Annotated[int, Field(default=30, ge=15, le=1440)] = 30,  # noqa: ARG001
-        upn: Annotated[str | None, Field(default=None)] = None,  # noqa: ARG001
+        attendees: Annotated[list[Recipient], Field(description="Required + optional attendees.")],  # ruff: ignore[unused-function-parameter]
+        duration_minutes: Annotated[int, Field(default=30, ge=15, le=1440)] = 30,  # ruff: ignore[unused-function-parameter]
+        upn: Annotated[str | None, Field(default=None)] = None,  # ruff: ignore[unused-function-parameter]
     ) -> dict[str, Any]:
         """⚠ NOT SUPPORTED IN APP-ONLY AUTH.
 

@@ -2,20 +2,13 @@
 
 from __future__ import annotations
 
-import asyncio
-from collections.abc import Callable
 from typing import Any
 
+from fastmcp import FastMCP
+from fastmcp.tools.function_tool import FunctionTool
+import pytest
+
 from ms365_mcp.tools import mail
-
-
-class _CapturingMCP:
-    def __init__(self) -> None:
-        self.tools: dict[str, Callable[..., Any]] = {}
-
-    def tool(self, function: Callable[..., Any]) -> Callable[..., Any]:
-        self.tools[function.__name__] = function
-        return function
 
 
 class _RecordingGraph:
@@ -42,13 +35,19 @@ class _Context:
         return upn or "hi@astra.lol"
 
 
-def test_list_messages_explicit_null_uses_user_messages_route(monkeypatch) -> None:
-    mcp = _CapturingMCP()
-    mail.register(mcp)  # type: ignore[arg-type]
+@pytest.fixture
+async def mail_tools(monkeypatch):
+    app = FastMCP(name="test-mail")
+    mail.register(app)
+    tools = {tool.name: tool.fn for tool in await app.list_tools() if isinstance(tool, FunctionTool)}
     graph = _RecordingGraph()
     monkeypatch.setattr(mail, "get_context", lambda: _Context(graph))
+    return tools, graph
 
-    result = asyncio.run(mcp.tools["list_messages"](folder_id=None))
+
+async def test_list_messages_explicit_null_uses_user_messages_route(mail_tools) -> None:
+    tools, graph = mail_tools
+    result = await tools["list_messages"](folder_id=None)
 
     assert result == {"messages": [], "warnings": [], "count": 0}
     assert len(graph.calls) == 1
@@ -59,31 +58,21 @@ def test_list_messages_explicit_null_uses_user_messages_route(monkeypatch) -> No
     assert max_items == 25
 
 
-def test_list_mail_folders_preserves_root_route(monkeypatch) -> None:
-    mcp = _CapturingMCP()
-    mail.register(mcp)  # type: ignore[arg-type]
-    graph = _RecordingGraph()
-    monkeypatch.setattr(mail, "get_context", lambda: _Context(graph))
-
-    result = asyncio.run(mcp.tools["list_mail_folders"]())
+async def test_list_mail_folders_preserves_root_route(mail_tools) -> None:
+    tools, graph = mail_tools
+    result = await tools["list_mail_folders"]()
 
     assert result == {"folders": []}
     assert graph.calls == [("/users/hi@astra.lol/mailFolders", {"$top": 100}, None, None)]
 
 
-def test_list_mail_folders_selects_well_known_parent(monkeypatch) -> None:
-    mcp = _CapturingMCP()
-    mail.register(mcp)  # type: ignore[arg-type]
-    graph = _RecordingGraph()
-    monkeypatch.setattr(mail, "get_context", lambda: _Context(graph))
-
-    result = asyncio.run(
-        mcp.tools["list_mail_folders"](
-            parent_id="Inbox",
-            include_hidden=True,
-            top=25,
-            upn="other@example.com",
-        )
+async def test_list_mail_folders_selects_well_known_parent(mail_tools) -> None:
+    tools, graph = mail_tools
+    result = await tools["list_mail_folders"](
+        parent_id="Inbox",
+        include_hidden=True,
+        top=25,
+        upn="other@example.com",
     )
 
     assert result == {"folders": []}
