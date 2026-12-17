@@ -55,8 +55,7 @@ You'll do this once in the Azure portal before the server can authenticate.
 > Application-level `Mail.Send` lets the service send mail **as any user in the
 > tenant**. In a single-user tenant that's not a meaningful escalation, but in
 > a larger tenant you should scope it down with an [Application Access
-> Policy](https://learn.microsoft.com/graph/auth-limit-mailbox-access). Out of
-> scope for v1.
+> Policy](https://learn.microsoft.com/graph/auth-limit-mailbox-access).
 
 > [!NOTE]
 > `findMeetingTimes` is **not supported with application permissions**
@@ -108,41 +107,40 @@ The committed `compose.example.yaml` is the canonical example. The runtime
 `compose.yaml` is gitignored so each host can pin a different image source
 (local `build:` vs. `image: ghcr.io/...:latest`) without dirtying the repo.
 
-## Deploying behind pomerium
+## Deploying behind a reverse proxy
 
-The full setup lives in a single directory on the apps VM — the repo is
-cloned in-place and a `compose.yaml` sits alongside the source tree. This
-matches dockge's convention and avoids the dual-directory split we used
-during the initial bring-up.
+Run the server behind an OAuth-capable reverse proxy (such as Pomerium) so
+`/mcp` requires authentication.
 
-1. **Clone the repo onto apps** at `/home/apps/ms365-mcp/`:
+1. **Clone the repository** and create your local config files:
 
    ```bash
-   ssh apps "git clone https://github.com/UberKitten/ms365-mcp.git /home/apps/ms365-mcp"
+   git clone <repo-url> ms365-mcp
+   cd ms365-mcp
+   cp .env.example .env
+   cp compose.example.yaml compose.yaml
+   $EDITOR .env   # fill in MS365_TENANT_ID, MS365_CLIENT_ID, MS365_CLIENT_SECRET, MS365_DEFAULT_UPN
    ```
 
-2. **Set up env + compose** inside that same dir:
+   `.env` and `compose.yaml` are gitignored so host-specific secrets and image
+   overrides stay out of version control.
+
+2. **Start the container:**
 
    ```bash
-   ssh apps "cd /home/apps/ms365-mcp \
-     && cp .env.example .env \
-     && cp compose.example.yaml compose.yaml \
-     && $EDITOR .env"   # fill in MS365_CLIENT_ID and MS365_CLIENT_SECRET
+   docker compose up -d --build
    ```
 
-   `.env` and `compose.yaml` are both gitignored — they hold per-host
-   secrets/config and won't appear in `git status`.
+   Switch `compose.yaml` from `build: .` to a published image tag (e.g.
+   `image: ghcr.io/<owner>/ms365-mcp:latest`) if you prefer pulling prebuilt
+   releases.
 
-3. **Bring it up:** `docker compose up -d --build` (or trigger via dockge).
-   `--build` is needed on first run because the example compose uses
-   `build: .`; switch to `image: ghcr.io/uberkitten/ms365-mcp:latest` in
-   `compose.yaml` once CI has published a release tag.
-
-4. **Add a pomerium route** in `~/.config/appdata/pomerium/config.yaml`:
+3. **Configure your reverse proxy** to forward authenticated traffic to the
+   container port. Example Pomerium route:
 
    ```yaml
-   - from: https://ms365-mcp.ext.mwe.st
-     to: http://192.168.0.16:8102
+   - from: https://ms365-mcp.example.com
+     to: http://127.0.0.1:8102
      name: MS365 MCP
      policy: *admin
      preserve_host_header: true
@@ -151,25 +149,23 @@ during the initial bring-up.
          path: /mcp
    ```
 
-5. **Restart pomerium** to load the route: `ssh apps "docker restart pomerium"`
-   (hot reload is enterprise-only).
+   Reload or restart Pomerium to apply the new route.
 
 ### Updating
 
 ```bash
-ssh apps "cd /home/apps/ms365-mcp && git pull && docker compose up -d --build"
+git pull && docker compose up -d --build
 ```
 
-Or once on the GHCR image path, just `docker compose pull && docker compose up -d`.
+Or when using a published image: `docker compose pull && docker compose up -d`.
 
 ## Registering with Claude.AI
 
 1. Anthropic console → *Connectors* (or in-app: Settings → Connectors).
 2. *Add custom connector*.
-3. URL: `https://ms365-mcp.ext.mwe.st/mcp`
-4. Authentication: pomerium handles SSO via Google → no additional credentials
-   needed in the connector configuration. (Pomerium's `mcp` integration issues
-   the access token for Claude.AI's connector flow.)
+3. URL: `https://ms365-mcp.example.com/mcp`
+4. Authentication: handled by your reverse proxy (for example, Pomerium's `mcp`
+   route issues the access token for Claude.AI's connector flow).
 
 ## Behavioural notes
 
@@ -196,10 +192,9 @@ Or once on the GHCR image path, just `docker compose pull && docker compose up -
   `/messages` endpoint across mail folders, while omitting both folder flags
   keeps the default Inbox scope.
 - **Bulk ops batch size.** Graph's `$batch` endpoint accepts up to 20 requests
-  per call. Bulk tools chunk transparently and run chunks concurrently. Outlook
-  service-level concurrency is capped to ~4 unordered requests per batch
-  against a single mailbox; this is enforced server-side and is fine for our
-  use.
+  per call. Bulk tools chunk transparently and run chunks concurrently; Outlook
+  enforces a server-side limit of ~4 concurrent unordered requests per batch
+  against a single mailbox.
 - **`permanentDelete`.** `delete_message(permanent=True)` calls the action;
   available on Mail.ReadWrite app permission (v1.0). Items land in *Purges*
   and aren't user-recoverable.
