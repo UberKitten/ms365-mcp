@@ -1,7 +1,7 @@
 # ms365-mcp
 
 App-only Microsoft 365 / Graph MCP server. Streamable HTTP, designed for use as a
-remote Claude.AI connector against a fixed default user. No delegated auth, no
+remote MCP server against a fixed default user. No delegated auth, no
 device flow, no MFA — uses the OAuth 2.0 client credentials flow against the
 Microsoft Graph `.default` scope.
 
@@ -159,13 +159,11 @@ git pull && docker compose up -d --build
 
 Or when using a published image: `docker compose pull && docker compose up -d`.
 
-## Registering with Claude.AI
+## Connecting an MCP client
 
-1. Anthropic console → *Connectors* (or in-app: Settings → Connectors).
-2. *Add custom connector*.
-3. URL: `https://ms365-mcp.example.com/mcp`
-4. Authentication: handled by your reverse proxy (for example, Pomerium's `mcp`
-   route issues the access token for Claude.AI's connector flow).
+Point any Streamable HTTP MCP client at `https://ms365-mcp.example.com/mcp`.
+Authentication is handled by your reverse proxy (for example, Pomerium's `mcp`
+route handles OAuth discovery and access tokens for remote MCP clients).
 
 ## Behavioural notes
 
